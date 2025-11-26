@@ -443,6 +443,10 @@ class APIServer:
         # Register clients management blueprint
         from rotkehlchen.api.v1.clients import clients_blueprint
         self.flask_app.register_blueprint(clients_blueprint)
+        
+        # Register dashboard and workspace blueprint
+        from rotkehlchen.api.v1.dashboard import dashboard_blueprint
+        self.flask_app.register_blueprint(dashboard_blueprint)
 
         self.flask_app.errorhandler(HTTPStatus.NOT_FOUND)(endpoint_not_found)
         self.flask_app.register_error_handler(Exception, self.unhandled_exception)
