@@ -447,6 +447,10 @@ class APIServer:
         # Register dashboard and workspace blueprint
         from rotkehlchen.api.v1.dashboard import dashboard_blueprint
         self.flask_app.register_blueprint(dashboard_blueprint)
+        
+        # Register fiscal API blueprint
+        from rotkehlchen.api.v1.fiscal_api import fiscal_bp
+        self.flask_app.register_blueprint(fiscal_bp)
 
         self.flask_app.errorhandler(HTTPStatus.NOT_FOUND)(endpoint_not_found)
         self.flask_app.register_error_handler(Exception, self.unhandled_exception)

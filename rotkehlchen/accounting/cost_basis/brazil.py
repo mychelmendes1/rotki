@@ -384,3 +384,64 @@ class BrazilianTaxEngine:
                 if pos['quantity'] > 0
             },
         }
+
+    def get_cost_basis(self) -> dict[str, dict[str, Any]]:
+        """
+        Get current cost basis (custo médio ponderado) for all assets.
+        
+        Returns:
+            Dictionary mapping asset symbols to their cost basis info
+        """
+        result = {}
+        for asset, pos in self.asset_positions.items():
+            if pos['quantity'] > 0:
+                result[asset] = {
+                    'quantity': float(pos['quantity']),
+                    'average_cost': float(pos['average_cost_brl']),
+                    'total_cost': float(pos['total_cost_brl']),
+                }
+        return result
+    
+    def generate_monthly_reports(self) -> list[dict[str, Any]]:
+        """
+        Generate monthly reports for all periods with transactions.
+        
+        Returns:
+            List of monthly reports
+        """
+        reports = []
+        periods = set()
+        
+        # Collect all periods that have transactions
+        for tx in self.transactions:
+            if tx['type'] in ['SELL', 'SWAP'] and 'year' in tx and 'month' in tx:
+                periods.add((tx['year'], tx['month']))
+        
+        # Generate report for each period
+        for year, month in sorted(periods):
+            report = self.get_monthly_report(year, month)
+            reports.append(report)
+        
+        return reports
+    
+    def generate_annual_reports(self) -> list[dict[str, Any]]:
+        """
+        Generate annual reports for all years with transactions.
+        
+        Returns:
+            List of annual reports
+        """
+        reports = []
+        years = set()
+        
+        # Collect all years that have transactions
+        for tx in self.transactions:
+            if 'year' in tx:
+                years.add(tx['year'])
+        
+        # Generate report for each year
+        for year in sorted(years):
+            report = self.get_annual_report(year)
+            reports.append(report)
+        
+        return reports
