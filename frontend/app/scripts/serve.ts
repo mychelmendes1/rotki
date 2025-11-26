@@ -129,6 +129,7 @@ async function serve(): Promise<void> {
       configFile: 'vite.config.ts',
       server: {
         port,
+        host: '0.0.0.0',
       },
     });
 
