@@ -439,6 +439,10 @@ class APIServer:
         # Register JWT authentication blueprint
         from rotkehlchen.api.v1.auth import auth_blueprint
         self.flask_app.register_blueprint(auth_blueprint)
+        
+        # Register clients management blueprint
+        from rotkehlchen.api.v1.clients import clients_blueprint
+        self.flask_app.register_blueprint(clients_blueprint)
 
         self.flask_app.errorhandler(HTTPStatus.NOT_FOUND)(endpoint_not_found)
         self.flask_app.register_error_handler(Exception, self.unhandled_exception)
