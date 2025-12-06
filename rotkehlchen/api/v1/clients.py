@@ -10,7 +10,13 @@ from flask import Blueprint, request
 from flask.views import MethodView
 
 from rotkehlchen.db.postgres.auth import get_staff_from_token
-from rotkehlchen.db.postgres.models import SysClient, get_session
+from rotkehlchen.db.postgres.models import (
+    BrMonthlyReport,
+    BrTaxSnapshot,
+    SysClient,
+    SysTaxObligation,
+    get_session,
+)
 
 
 def api_response(result: dict[str, Any], status_code: int = HTTPStatus.OK) -> tuple[dict, int]:
@@ -335,6 +341,81 @@ class ClientDetailResource(MethodView):
             session.rollback()
             return api_response(
                 wrap_in_fail_result(f'Error updating client: {e!s}'),
+                HTTPStatus.INTERNAL_SERVER_ERROR,
+            )
+        finally:
+            session.close()
+
+    def delete(self, client_id: int) -> tuple[dict, int]:
+        """
+        Delete client by ID.
+
+        If client has associated tax obligations, they will also be deleted.
+        Only managers can delete clients.
+
+        Response (200):
+        {
+            "result": {"deleted": true, "client_id": 1, "obligations_deleted": 5},
+            "message": ""
+        }
+        """
+        staff = get_staff_from_request()
+
+        if not staff:
+            return api_response(
+                wrap_in_fail_result('Authentication required'),
+                HTTPStatus.UNAUTHORIZED,
+            )
+
+        # Only managers can delete clients
+        if staff['role'] not in ['admin', 'MANAGER']:
+            return api_response(
+                wrap_in_fail_result('Only managers can delete clients'),
+                HTTPStatus.FORBIDDEN,
+            )
+
+        session = get_session()
+
+        try:
+            client = session.query(SysClient).filter_by(id=client_id).first()
+
+            if not client:
+                return api_response(
+                    wrap_in_fail_result('Client not found'),
+                    HTTPStatus.NOT_FOUND,
+                )
+
+            # Delete all associated data first (cascade delete)
+            obligations_deleted = session.query(SysTaxObligation).filter_by(
+                client_id=client_id
+            ).delete()
+
+            snapshots_deleted = session.query(BrTaxSnapshot).filter_by(
+                client_id=client_id
+            ).delete()
+
+            reports_deleted = session.query(BrMonthlyReport).filter_by(
+                client_id=client_id
+            ).delete()
+
+            # Delete the client
+            session.delete(client)
+            session.commit()
+
+            result = {
+                'deleted': True,
+                'client_id': client_id,
+                'obligations_deleted': obligations_deleted,
+                'snapshots_deleted': snapshots_deleted,
+                'reports_deleted': reports_deleted,
+            }
+
+            return api_response(wrap_in_ok_result(result), HTTPStatus.OK)
+
+        except Exception as e:
+            session.rollback()
+            return api_response(
+                wrap_in_fail_result(f'Error deleting client: {e!s}'),
                 HTTPStatus.INTERNAL_SERVER_ERROR,
             )
         finally:
